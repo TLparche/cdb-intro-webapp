@@ -1,42 +1,20 @@
-// 1주차: 정적 데이터. 2주차부터 AppSync listProjects / listGuestbook / addGuestbook으로 교체.
+// AppSync GraphQL (API 키 인증). API 키는 페이지에 공개되는 값이라 쓰기 작업은 addGuestbook 하나만 열어 둠.
+const API_URL = 'https://nr2epo7mwvbkhejlhqvvyodsje.appsync-api.ap-northeast-2.amazonaws.com/graphql';
+const API_KEY = 'da2-gz4xvy3bzvhabjfanrbuqapnrm'; // 만료 2027-02-28
 const EMAIL = 'h010508@gmail.com';
 
-const PROJECTS = [
-  {
-    project_id: 'p1', sort_order: 1,
-    title: '자판기 포인트 적립 시스템', period: '2026.09', tags: ['PostgreSQL'],
-    summary: 'PostgreSQL Function·Procedure로 구매 시 포인트를 적립·사용하는 자판기 DB',
-    goal: '구매·적립·사용을 하나의 트랜잭션으로 묶어 포인트가 어긋나지 않게 처리',
-    role: '테이블 설계, Function·Procedure 작성, 보고서 작성(개인)',
-    result: '구매 프로시저 한 번 호출로 재고 차감·결제·포인트 적립이 함께 처리됨',
-  },
-  {
-    project_id: 'p2', sort_order: 2,
-    title: '유학원 상담 관리 DB 설계', period: '2026.11', tags: ['PostgreSQL', 'Python'],
-    summary: '상담 카드 한 장을 개체 도출과 1~3NF 정규화로 테이블 7개로 분해',
-    goal: '종이 상담 양식을 중복 없이 저장하고 다시 JOIN으로 복원',
-    role: '개체·관계 도출, 정규화, N:M 연결표(consult_fields) 설계(개인)',
-    result: '유학분야·진행 단계를 행으로 저장해 표 구조 변경 없이 항목 추가 가능',
-  },
-  {
-    project_id: 'p3', sort_order: 3,
-    title: '동네 도서관 대출 DB', period: '2026.11', tags: ['PostgreSQL'],
-    summary: 'FK·CHECK·UNIQUE 제약과 미반납 부분 인덱스로 만든 대출 관리 DB',
-    goal: '개념 → 논리 → 물리 모델링을 SQL 한 장으로 구현',
-    role: '모델링 단계별 설계, 제약 조건 위반 테스트(개인)',
-    result: '없는 회원 대출·잘못된 반납일·중복 전화번호를 DB 제약이 직접 차단',
-  },
-  {
-    project_id: 'p4', sort_order: 4,
-    title: '자기소개 웹앱 (이 사이트)', period: '2026.11 ~ 2026.12', tags: ['AWS'],
-    summary: 'S3 + CloudFront 정적 호스팅, AppSync + DynamoDB 서버리스 방명록',
-    goal: '서버 없이 AWS 관리형 서비스만으로 자기소개 사이트 운영',
-    role: '기획, 프론트엔드, AWS 구성(개인)',
-    result: 'S3 퍼블릭 차단 + CloudFront OAC로 배포',
-    link: 'https://github.com/TLparche/cdb-intro-webapp',
-  },
-];
+async function gql(query, variables = {}) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': API_KEY },
+    body: JSON.stringify({ query, variables }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || body.errors) throw new Error(body.errors?.[0]?.message || `HTTP ${res.status}`);
+  return body.data;
+}
 
+let PROJECTS = [];
 const $ = (s) => document.querySelector(s);
 
 // ---------- S03 프로젝트 ----------
@@ -99,12 +77,21 @@ $('#copy-email').addEventListener('click', async () => {
   catch { $('#copy-msg').textContent = '복사하지 못했습니다'; }
 });
 
-// ---------- S05 방명록 (1주차: 검증 + 화면 표시만) ----------
+// ---------- S05 방명록 (AppSync listGuestbook / addGuestbook) ----------
 const RULES = { name: [1, 20, '이름을', '이름은'], message: [1, 200, '메시지를', '메시지는'] };
 const gbForm = $('#gb-form');
 const gbList = $('#gb-list');
-const entries = [];
+const gbMore = $('#gb-more');
+let entries = [];
+let nextToken = null;
 let lastPost = 0;
+
+const LIST_GB = `query($nextToken: String) {
+  listGuestbook(limit: 10, nextToken: $nextToken) { items { id name message created_at } nextToken }
+}`;
+const ADD_GB = `mutation($name: String!, $message: String!) {
+  addGuestbook(name: $name, message: $message) { id name message created_at }
+}`;
 
 function validate(data) {
   const errors = {};
@@ -116,22 +103,40 @@ function validate(data) {
   return errors;
 }
 
-function fmt(d) {
+function fmt(iso) { // 서버는 UTC로 저장, 화면은 방문자 현지 시각
+  const d = new Date(iso);
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function renderGuestbook() {
   gbList.replaceChildren();
-  if (!entries.length) { gbList.append(el('li', 'meta', '첫 방명록을 남겨 주세요')); return; }
-  entries.slice(0, 10).forEach((g) => {
+  if (!entries.length) gbList.append(el('li', 'meta', '첫 방명록을 남겨 주세요'));
+  entries.forEach((g) => {
     const li = el('li');
     li.append(el('div', 'meta', `${g.name} · ${fmt(g.created_at)}`), el('div', null, g.message)); // textContent: XSS 방지
     gbList.append(li);
   });
+  gbMore.hidden = !nextToken;
 }
 
-gbForm.addEventListener('submit', (e) => {
+async function loadGuestbook(more = false) {
+  gbMore.disabled = true;
+  try {
+    const { listGuestbook: page } = await gql(LIST_GB, { nextToken: more ? nextToken : null });
+    entries = more ? entries.concat(page.items) : page.items;
+    nextToken = page.nextToken;
+    renderGuestbook();
+  } catch (err) {
+    gbList.replaceChildren(el('li', 'meta', '방명록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+    console.error('listGuestbook', err);
+  } finally {
+    gbMore.disabled = false;
+  }
+}
+gbMore.addEventListener('click', () => loadGuestbook(true));
+
+gbForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = gbForm.elements; // gbForm.name은 form의 name 속성이라 elements로 접근
   const data = { name: f.name.value.trim(), message: f.message.value.trim() };
@@ -140,15 +145,34 @@ gbForm.addEventListener('submit', (e) => {
   if (Object.keys(errors).length) return;
   if (Date.now() - lastPost < 30_000) { $('#gb-msg').textContent = '30초 후에 다시 등록할 수 있습니다.'; return; }
 
-  const btn = gbForm.querySelector('button');
-  btn.disabled = true;
-  entries.unshift({ ...data, created_at: new Date() }); // TODO 2주차: AppSync addGuestbook
-  lastPost = Date.now();
-  gbForm.reset();
-  $('#gb-msg').textContent = '등록되었습니다 (미리보기, 새로고침하면 사라집니다)';
-  renderGuestbook();
-  btn.disabled = false;
+  const btn = gbForm.querySelector('button[type=submit]');
+  btn.disabled = true; // 중복 클릭으로 같은 글이 두 번 저장되지 않게
+  $('#gb-msg').textContent = '등록 중...';
+  try {
+    const { addGuestbook: saved } = await gql(ADD_GB, data);
+    entries.unshift(saved);
+    lastPost = Date.now();
+    gbForm.reset();
+    $('#gb-msg').textContent = '등록되었습니다';
+    renderGuestbook();
+  } catch (err) {
+    $('#gb-msg').textContent = `등록하지 못했습니다: ${err.message}`; // 입력값은 지우지 않음
+  } finally {
+    btn.disabled = false;
+  }
 });
 
-renderProjects('전체');
-renderGuestbook();
+// ---------- 초기 로딩 ----------
+async function loadProjects() {
+  try {
+    PROJECTS = (await gql('{ listProjects { project_id title period tags summary goal role result link sort_order } }'))
+      .listProjects.map((p) => ({ ...p, tags: p.tags || [] })); // tags는 스키마상 null 가능
+    renderProjects('전체');
+  } catch (err) {
+    $('#project-list').replaceChildren(el('p', 'meta', '프로젝트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'));
+    console.error('listProjects', err);
+  }
+}
+
+loadProjects();
+loadGuestbook();

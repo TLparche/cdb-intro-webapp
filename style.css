@@ -29,6 +29,7 @@ h3 { font-size: 17px; margin: 24px 0 10px; }
 
 .btn { display: inline-block; padding: 10px 20px; border: 0; border-radius: 8px; background: var(--accent); color: var(--bg);
   font: inherit; text-decoration: none; cursor: pointer; }
+[hidden] { display: none !important; } /* .btn의 display가 hidden 속성을 덮어쓰지 않게 */
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.small { padding: 4px 12px; font-size: 14px; }
 

@@ -57,7 +57,7 @@
         <button type="button" data-tag="PostgreSQL" aria-pressed="false">PostgreSQL</button>
         <button type="button" data-tag="AWS" aria-pressed="false">AWS</button>
       </div>
-      <div id="project-list" class="cards"></div>
+      <div id="project-list" class="cards"><p class="meta">불러오는 중...</p></div>
     </section>
 
     <!-- S04 연락처 -->
@@ -87,8 +87,8 @@
         <button type="submit" class="btn">등록</button>
         <span id="gb-msg" role="status"></span>
       </form>
-      <p class="note">1주차: 화면과 입력 검증만 동작합니다. 저장은 AppSync + DynamoDB 연동 후 열립니다.</p>
-      <ul id="gb-list" class="gb-list"></ul>
+      <ul id="gb-list" class="gb-list"><li class="meta">불러오는 중...</li></ul>
+      <button type="button" id="gb-more" class="btn small" hidden>더 보기</button>
     </section>
   </main>
 
@@ -97,7 +97,7 @@
     <div id="detail-body"></div>
   </dialog>
 
-  <footer>© 2026 신동호 · S3 + CloudFront</footer>
+  <footer>© 2026 신동호 · S3 + CloudFront · AppSync + DynamoDB</footer>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ProjectsReadOnly",
+      "Effect": "Allow",
+      "Action": "dynamodb:Scan",
+      "Resource": "arn:aws:dynamodb:ap-northeast-2:476512462101:table/Projects"
+    },
+    {
+      "Sid": "GuestbookQueryAndPut",
+      "Effect": "Allow",
+      "Action": ["dynamodb:Query", "dynamodb:PutItem"],
+      "Resource": "arn:aws:dynamodb:ap-northeast-2:476512462101:table/Guestbook"
+    }
+  ]
+}

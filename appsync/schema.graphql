@@ -1,0 +1,38 @@
+type Project {
+  project_id: ID!
+  title: String!
+  period: String
+  tags: [String!]
+  summary: String
+  goal: String
+  role: String
+  result: String
+  link: String
+  sort_order: Int
+}
+
+type GuestbookEntry {
+  id: ID!
+  name: String!
+  message: String!
+  created_at: AWSDateTime!
+}
+
+type GuestbookPage {
+  items: [GuestbookEntry!]!
+  nextToken: String
+}
+
+type Query {
+  listProjects: [Project!]!
+  listGuestbook(limit: Int, nextToken: String): GuestbookPage!
+}
+
+type Mutation {
+  addGuestbook(name: String!, message: String!): GuestbookEntry!
+}
+
+schema {
+  query: Query
+  mutation: Mutation
+}
